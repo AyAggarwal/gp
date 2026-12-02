@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,8 @@ from gpai.apps.lab import coder, runner
 from runtime import db, executor, functions, history
 from runtime.functions import Catalog, Function
 from runtime.settings import Settings, load, read_secret
+
+UI_DIST = Path(__file__).parent / "ui" / "dist"
 
 # Every function the platform runs. An app adds its functions here.
 FUNCTIONS: list[Function[Any, Any]] = []
@@ -60,8 +63,15 @@ def serve(settings: Settings, host: str, port: int) -> None:
         Authenticator(settings.issuers),
         after_decide={coder.CODE_REVIEW: lambda review: runner.enqueue_landing(str(review.id))},
         on_ready=lambda: runner.enqueue_runnable(catalog.engine),
+        ui_dist=UI_DIST,
     )
     uvicorn.run(app, host=host, port=port)
+
+
+def openapi() -> None:
+    """The API's schema for the UI's typed client (gpai/ui/openapi.json)."""
+    app = create_app(db.engine("postgresql+psycopg://unused@/unused"), Authenticator(()))
+    print(json.dumps(app.openapi(), indent=1))
 
 
 def lab(settings: Settings) -> None:
@@ -87,7 +97,11 @@ def main() -> None:
     serve_cmd.add_argument("--host", default="127.0.0.1")
     serve_cmd.add_argument("--port", type=int, default=8000)
     sub.add_parser("lab")
+    sub.add_parser("openapi")
     args = parser.parse_args()
+    if args.command == "openapi":
+        openapi()
+        return
     settings = load(args.config)
     if args.command == "migrate":
         migrate(settings)

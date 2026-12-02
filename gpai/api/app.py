@@ -3,9 +3,12 @@ decides is recorded with their id."""
 
 import uuid
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import Engine
 from sqlmodel import Session, col, select
@@ -40,6 +43,7 @@ def create_app(
     *,
     after_decide: dict[str, AfterDecide] | None = None,
     on_ready: Callable[[], object] = lambda: None,
+    ui_dist: Path | None = None,
 ) -> FastAPI:
     """`after_decide` maps a function name to what happens once one of its reviews is decided (code reviews land);
     `on_ready` runs when a task may have become runnable."""
@@ -58,6 +62,14 @@ def create_app(
 
     DB = Annotated[Session, Depends(db)]
     Me = Annotated[Person, Depends(person)]
+
+    @app.get("/auth/config")
+    def sign_in() -> dict[str, str] | None:
+        """What the UI needs to sign people in: the first trusted issuer."""
+        for issuer, _keys in auth.issuers.values():
+            scope = f"openid profile offline_access api://{issuer.audience}/{issuer.user_scope}"
+            return {"authority": issuer.issuer, "client_id": issuer.ui_client, "scope": scope}
+        return None
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -121,6 +133,15 @@ def create_app(
         s.commit()
         on_ready()
         return out
+
+    if ui_dist is not None and ui_dist.is_dir():
+        app.mount("/assets", StaticFiles(directory=ui_dist / "assets"), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def ui(path: str) -> FileResponse:
+            if path.startswith(("api/", "auth/")):
+                raise HTTPException(404, "not found")
+            return FileResponse(ui_dist / "index.html")  # the UI routes every page itself
 
     return app
 
