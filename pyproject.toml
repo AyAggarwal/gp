@@ -62,3 +62,4 @@ asyncio_default_fixture_loop_scope = "function"
 [tool.vulture]
 paths = ["runtime", "gpai", "tests/vulture_allow.py"]
 min_confidence = 80
+ignore_names = ["cls"]  # pydantic validators
