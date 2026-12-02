@@ -26,11 +26,22 @@ class IssuerSettings(Strict):
     user_scope: str = "access_as_user"
 
 
+class LabSettings(Strict):
+    repo: Path  # the clone the coder branches from and lands on (main checked out)
+    worktrees: Path  # one git worktree per task attempt
+    setup: tuple[str, ...] = ("uv", "sync", "--frozen")  # run in a new worktree, outside the sandbox
+    verify: tuple[str, ...] = ("make", "check")  # the gate, run in the sandbox
+    push: bool = True  # push main to origin after landing
+    coder_limit_s: float = 3600.0  # one coding run's wall-clock limit
+    verify_limit_s: float = 1200.0
+
+
 class Settings(Strict):
     database_url: str  # postgresql+psycopg://...
     files_dir: Path = Path("data/files")  # documents, content-addressed by sha256
     model: ModelSettings
     issuers: tuple[IssuerSettings, ...] = ()
+    lab: LabSettings | None = None  # only the lab worker codes
 
 
 def load(path: Path = Path("gpai.toml")) -> Settings:

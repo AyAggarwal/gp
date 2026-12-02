@@ -15,6 +15,7 @@ dependencies = [
     "pydantic-ai-slim[openai,mcp]==2.68.0",  # the agent loop; pinned with pydantic-evals
     "pydantic-evals==2.68.0",
     "dbos==3.5.0",  # durable workflows, queues and schedules; pinned: upgrades are deliberate
+    "pydantic-ai-harness[coder]==0.68.0",  # the coder: file and shell tools, bubblewrap sandbox
 ]
 
 [dependency-groups]

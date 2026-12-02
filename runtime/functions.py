@@ -109,7 +109,7 @@ async def run_function(name: str, inputs: dict[str, Any]) -> dict[str, Any]:
     fn = cat.functions[name]
     value = fn.input.model_validate(inputs)
     run_id = DBOS.workflow_id or ""
-    started = await DBOS.run_step_async(None, _now_iso)  # recorded, so recovery keeps the original start
+    started = await DBOS.run_step_async(None, now_iso)  # recorded, so recovery keeps the original start
     try:
         result = await cat.agents[name].run(prompt_for(value))
     except Exception as exc:
@@ -120,7 +120,7 @@ async def run_function(name: str, inputs: dict[str, Any]) -> dict[str, Any]:
     return output
 
 
-def _now_iso() -> str:
+def now_iso() -> str:
     return now().isoformat()
 
 
