@@ -171,7 +171,7 @@ def open_review(task_id: int, run_id: str, checkout: str, summary: str, verify_t
 
     commit = git.commit(Path(checkout), f"Task #{task_id}")
     stat = git.diff_stat(Path(checkout))
-    patch = git.git(Path(checkout), "diff", "main", "HEAD")
+    patch = git.git(Path(checkout), "diff", "main...HEAD")
     proposal = {
         "task_id": task_id,
         "branch": git.branch_name(task_id),

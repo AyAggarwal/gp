@@ -138,3 +138,28 @@ def test_the_prompt_carries_the_last_reviews_reason() -> None:
         }
     )
     assert "Use a capital H." in coder.render(spec, "Use a capital H.")
+
+
+async def test_main_moving_on_while_the_coder_works_is_not_the_tasks_change(lab: coder.Lab, engine: Engine) -> None:
+    scripted = script({"hello.txt": "hi\n"}, "Done")
+    moved: list[bool] = []
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        if not moved:  # someone lands other work on main mid-run
+            repo = str(lab.settings.repo)
+            (lab.settings.repo / "other.txt").write_text("landed meanwhile\n")
+            for cmd in (["add", "other.txt"], ["commit", "-qm", "other work"]):
+                subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", *cmd], check=True)
+            moved.append(True)
+        assert scripted.function is not None
+        return scripted.function(messages, info)  # type: ignore[return-value]  # the scripted reply is synchronous
+
+    assert scripted.stream_function is not None
+    lab.model = FunctionModel(respond, stream_function=scripted.stream_function)
+    task_id = ready_task(engine)
+
+    handle = await DBOS.start_workflow_async(coder.code_task, task_id)
+    assert await handle.get_result() == "in_review"
+    with Session(engine) as s:
+        review = s.exec(select(Review).where(Review.function == coder.CODE_REVIEW)).one()
+        assert "other.txt" not in review.proposed["diff"]

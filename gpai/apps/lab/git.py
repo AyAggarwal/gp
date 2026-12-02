@@ -32,10 +32,15 @@ def worktree(repo: Path, worktrees: Path, task_id: int, attempt: str) -> Path:
     return path
 
 
+def fork_point(checkout: Path) -> str:
+    """Where the task branched from main: changes are measured from here, so main moving on is not the task's."""
+    return git(checkout, "merge-base", "main", "HEAD").strip()
+
+
 def changes(checkout: Path) -> str:
-    """Every change against main, staged files and new files included, as `--name-status` lines."""
+    """Every change the task made since it branched, staged and new files included, as `--name-status` lines."""
     git(checkout, "add", "-A")
-    return git(checkout, "diff", "--cached", "--name-status", "--no-renames", "main")
+    return git(checkout, "diff", "--cached", "--name-status", "--no-renames", fork_point(checkout))
 
 
 def commit(checkout: Path, message: str) -> str:
@@ -45,7 +50,7 @@ def commit(checkout: Path, message: str) -> str:
 
 
 def diff_stat(checkout: Path) -> str:
-    return git(checkout, "diff", "--stat", "main", "HEAD")
+    return git(checkout, "diff", "--stat", "main...HEAD")
 
 
 def land(repo: Path, task_id: int, *, push: bool) -> str:
