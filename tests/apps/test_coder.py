@@ -97,7 +97,7 @@ async def test_a_task_lands_on_main_after_its_review_is_accepted(lab: coder.Lab,
         assert review.proposed["diff_stat"].strip().startswith("hello.txt")
     with session(engine) as s:
         decide(s, review.id, Decision(verdict="accept"), "person:1")
-    coder.land_after_review(review.id)
+    coder.land_after_review(str(review.id))
 
     with Session(engine) as s:
         assert s.get(Task, task_id).status == "done"  # type: ignore[union-attr]

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import subprocess
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -240,11 +241,11 @@ async def code_task(task_id: int) -> str:
     return "failed"
 
 
-def land_after_review(review_id: object) -> None:
+def land_after_review(review_id: str) -> None:
     """Called once a code review is decided: accept lands the branch; reject sends the task back with the reason."""
     cfg = lab()
     with session(cfg.engine) as s:
-        review = s.get(Review, review_id)
+        review = s.get(Review, uuid.UUID(review_id))
         assert review is not None and review.function == CODE_REVIEW
         task_id = int(review.proposed["task_id"])
         if review.status == "rejected":

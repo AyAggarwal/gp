@@ -80,3 +80,18 @@ async def test_run_records_the_run_and_one_pending_review_per_draft(running: Cat
 def test_version_changes_when_the_prompt_changes() -> None:
     other = Function(name="shortlist", input=Ask, output=Picks, instructions="Pick subcontractors carefully.")
     assert other.version != SHORTLIST.version
+
+
+async def test_pruning_deletes_dbos_history_but_keeps_our_runs(running: Catalog, engine: Engine) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from runtime import history
+
+    handle = await DBOS.start_workflow_async(functions.run_function, "shortlist", {"company": "GP"})
+    await handle.get_result()
+
+    assert await history.prune_before(datetime.now(UTC) - timedelta(days=1)) == 0
+    assert await history.prune_before(datetime.now(UTC) + timedelta(minutes=1)) >= 1
+    assert await DBOS.list_workflows_async(workflow_ids=[handle.workflow_id]) == []
+    with Session(engine) as s:
+        assert s.get(Run, handle.workflow_id) is not None
