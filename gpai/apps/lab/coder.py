@@ -39,8 +39,9 @@ from runtime.settings import LabSettings
 
 CODE_REVIEW = "code_change"  # the function name code reviews carry
 
+SYSTEM_PATH = "/usr/local/bin:/usr/bin:/bin:/usr/lib/postgresql/17/bin"
 SANDBOX_ENV = {
-    "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/lib/postgresql/17/bin",
+    "PATH": SYSTEM_PATH,
     "HOME": "/tmp",
     "LANG": "C.UTF-8",
     "UV_OFFLINE": "1",
@@ -109,8 +110,14 @@ def render(spec: TaskSpec, note: str | None) -> str:
     return "\n".join(lines)
 
 
+def sandbox_env() -> dict[str, str]:
+    """The environment of every sandboxed command: the lab's tool directories first, then the system's."""
+    dirs = [*lab().settings.tool_dirs, SYSTEM_PATH]
+    return {**SANDBOX_ENV, "PATH": ":".join(dirs)}
+
+
 def coder_agent(model: Model, checkout: Path) -> Agent[None, Answer]:
-    sandbox = BubblewrapSandbox(LocalWorkspace(checkout, env=SANDBOX_ENV), network=True, bwrap_args=SANDBOX_ARGS)
+    sandbox = BubblewrapSandbox(LocalWorkspace(checkout, env=sandbox_env()), network=True, bwrap_args=SANDBOX_ARGS)
     return Agent(
         model,
         name="coder",
@@ -153,7 +160,7 @@ def check_scope(checkout: str, spec: dict[str, object]) -> list[str]:
 async def verify(checkout: str) -> tuple[bool, str]:
     cfg = lab().settings
     sandbox = BubblewrapWorkspace(
-        Workspace(LocalWorkspaceBackend(Path(checkout), env=SANDBOX_ENV)), network=True, bwrap_args=SANDBOX_ARGS
+        Workspace(LocalWorkspaceBackend(Path(checkout), env=sandbox_env())), network=True, bwrap_args=SANDBOX_ARGS
     )
     result = await sandbox.run(list(cfg.verify), timeout=cfg.verify_limit_s)
     tail = "\n".join((result.stdout + result.stderr).splitlines()[-80:])

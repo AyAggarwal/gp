@@ -31,6 +31,7 @@ class LabSettings(Strict):
     worktrees: Path  # one git worktree per task attempt
     setup: tuple[str, ...] = ("uv", "sync", "--frozen")  # run in a new worktree, outside the sandbox
     verify: tuple[str, ...] = ("make", "check")  # the gate, run in the sandbox
+    tool_dirs: tuple[str, ...] = ()  # where uv and node live, put first on the sandbox's PATH
     push: bool = True  # push main to origin after landing
     coder_limit_s: float = 3600.0  # one coding run's wall-clock limit
     verify_limit_s: float = 1200.0
