@@ -1,0 +1,7 @@
+# Development settings. Production's file lives on the host; secrets are files it names.
+database_url = "postgresql+psycopg://gp@/gp?host=/tmp/claude-2000/-home-factory-gpai/6b2e4369-1d20-4ef6-8da4-1115d7d4fbf6/scratchpad&port=55432"
+files_dir = "data/files"
+
+[model]
+base_url = "http://127.0.0.1:8001/v1"
+name = "inkling-2-mini"
