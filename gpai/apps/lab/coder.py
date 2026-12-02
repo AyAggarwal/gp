@@ -11,6 +11,7 @@ ready with the reviewer's reason, which the next attempt reads.
 from __future__ import annotations
 
 import asyncio
+import os
 import subprocess
 import uuid
 from dataclasses import dataclass
@@ -31,11 +32,16 @@ from pydantic_ai_harness.bubblewrap_sandbox import BubblewrapWorkspace
 from sqlalchemy import Engine
 
 from gpai.apps.lab import git, scope, tasks
-from gpai.models.tasks import TaskSpec, TaskStatus
+from gpai.models.tasks import Task, TaskSpec, TaskStatus
 from runtime.db import session
 from runtime.functions import MODEL_CALL_RETRIES, now_iso
 from runtime.models import Review, Run, now
 from runtime.settings import LabSettings
+
+
+class SetupFailed(Exception):
+    pass
+
 
 CODE_REVIEW = "code_change"  # the function name code reviews carry
 
@@ -149,7 +155,10 @@ def prepare(task_id: int, attempt: str) -> str:
     """The worktree, with its environment set up from main's lockfile (outside the sandbox: it needs the network)."""
     cfg = lab().settings
     path = git.worktree(cfg.repo, cfg.worktrees, task_id, attempt)
-    subprocess.run(list(cfg.setup), cwd=path, check=True, capture_output=True, timeout=900)
+    env = {**os.environ, "PATH": ":".join([*cfg.tool_dirs, os.environ.get("PATH", SYSTEM_PATH)])}
+    done = subprocess.run(list(cfg.setup), cwd=path, env=env, capture_output=True, text=True, timeout=900)
+    if done.returncode != 0:
+        raise SetupFailed(f"`{' '.join(cfg.setup)}` exited {done.returncode}: {(done.stderr or done.stdout)[-800:]}")
     return str(path)
 
 
@@ -212,6 +221,23 @@ def open_review(task_id: int, run_id: str, checkout: str, summary: str, verify_t
 
 @DBOS.workflow(name="code_task")
 async def code_task(task_id: int) -> str:
+    """One attempt at a task. Any error the attempt does not handle itself fails the task, with the error in its note,
+    so nothing is left running."""
+    try:
+        return await _attempt(task_id)
+    except Exception as exc:
+        await DBOS.run_step_async(None, fail_running, task_id, f"{type(exc).__name__}: {exc}")
+        raise
+
+
+def fail_running(task_id: int, note: str) -> None:
+    with session(lab().engine) as s:
+        task = s.get(Task, task_id)
+        if task is not None and task.status == "running":
+            tasks.move(s, task_id, "failed", note[-2000:])
+
+
+async def _attempt(task_id: int) -> str:
     cfg = lab()
     run_id = DBOS.workflow_id or ""
     started = await DBOS.run_step_async(None, now_iso)

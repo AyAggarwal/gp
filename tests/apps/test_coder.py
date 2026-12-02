@@ -163,3 +163,15 @@ async def test_main_moving_on_while_the_coder_works_is_not_the_tasks_change(lab:
     with Session(engine) as s:
         review = s.exec(select(Review).where(Review.function == coder.CODE_REVIEW)).one()
         assert "other.txt" not in review.proposed["diff"]
+
+
+async def test_a_setup_error_fails_the_task_instead_of_leaving_it_running(lab: coder.Lab, engine: Engine) -> None:
+    lab.settings = lab.settings.model_copy(update={"setup": ("false",)})
+    task_id = ready_task(engine)
+
+    handle = await DBOS.start_workflow_async(coder.code_task, task_id)
+    with pytest.raises(coder.SetupFailed):
+        await handle.get_result()
+    with Session(engine) as s:
+        task = s.get(Task, task_id)
+        assert task is not None and task.status == "failed" and "SetupFailed" in (task.note or "")
