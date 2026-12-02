@@ -1,0 +1,17 @@
+database_url = "postgresql+psycopg://gp:<pw>@postgres:5432/gp"
+files_dir = "/lab/files"
+
+[model]
+base_url = "http://vllm:8000/v1"
+name = "thinkingmachines/Inkling-2-Mini"
+
+[[issuers]]  # the same Entra registration the old UI uses; add the new site as a redirect URI
+issuer = "https://login.microsoftonline.com/<tenant>/v2.0"
+discovery = "https://login.microsoftonline.com/<tenant>/v2.0/.well-known/openid-configuration"
+audience = "<api app id>"
+ui_client = "<ui app id>"
+
+[lab]
+repo = "/lab/repo"
+worktrees = "/lab/work"
+setup = ["sh", "-c", "env -u UV_PROJECT_ENVIRONMENT uv sync --frozen && cd gpai/ui && npm ci --no-audit --no-fund"]

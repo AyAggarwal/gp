@@ -1,0 +1,5 @@
+# doco-cd's deploy config for the box: builds the image and recreates what changed on every new commit to main.
+name: gp
+compose_files: [compose.yml]
+timeout: 15m
+retry: {limit: 2, delay: 10m}

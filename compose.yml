@@ -1,0 +1,39 @@
+# The new gpai beside the old stack: doco-cd deploys this file from main. It joins the old stack's network to reach
+# its Postgres (database gp), vLLM and Caddy; at cutover those move here. Host facts live in /etc/gp (infra/README.md).
+name: gp
+# Service names start gp- because they share the old stack's network, where `app` is already taken.
+x-app: &app
+  build: .
+  image: gp:latest
+  restart: unless-stopped
+  volumes:
+    - /etc/gp/gp.toml:/srv/gp/gpai.toml:ro
+    - /etc/gp/secrets:/run/secrets/gp:ro
+  networks: [gpai]
+  logging: {driver: json-file, options: {max-size: 50m, max-file: "5"}}
+
+services:
+  gp-app:  # the API, the UI and the interactive and batch queues; migrations run first, every start
+    <<: *app
+    command: ["sh", "-c", "gpai migrate && gpai serve --host 0.0.0.0 --port 8000"]
+    ports: ["127.0.0.1:8100:8000"]
+    mem_limit: 8g
+    stop_grace_period: 60s
+
+  gp-lab:  # the coder and landings, on the lab queue. Model-written commands run in bubblewrap, which needs these options
+    <<: *app
+    command: ["sh", "/srv/gp/infra/lab.sh"]
+    init: true
+    security_opt: ["seccomp=unconfined", "apparmor=unconfined", "systempaths=unconfined"]
+    volumes:
+      - /etc/gp/gp.toml:/srv/gp/gpai.toml:ro
+      - /etc/gp/secrets:/run/secrets/gp:ro
+      - gp_lab:/lab  # the clone the coder lands on, and one worktree per attempt
+    mem_limit: 24g
+    stop_grace_period: 60s
+
+volumes:
+  gp_lab:
+
+networks:
+  gpai: {name: gpai_default, external: true}

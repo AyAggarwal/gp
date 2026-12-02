@@ -28,6 +28,8 @@ def worktree(repo: Path, worktrees: Path, task_id: int, attempt: str) -> Path:
     if path.exists():
         return path  # a recovered workflow resumes in the worktree it made
     worktrees.mkdir(parents=True, exist_ok=True)
+    if git(repo, "remote", check=False).strip():  # start from the newest main, whoever landed it
+        git(repo, "pull", "-q", "--ff-only", "origin", "main")
     git(repo, "worktree", "add", "-B", branch_name(task_id), str(path), "main")
     return path
 
